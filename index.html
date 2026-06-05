@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>FreshScan — ตรวจความสดอาหาร</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+ 
+    :root {
+      --blue:       #1d4ed8;
+      --blue-light: #3b82f6;
+      --green:      #15803d;
+      --green-bg:   #dcfce7;
+      --yellow:     #b45309;
+      --yellow-bg:  #fef3c7;
+      --red:        #b91c1c;
+      --red-bg:     #fee2e2;
+    }
+ 
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: #f0f4f8;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+ 
+    /* ── Header ─────────────────────────────── */
+    header {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: white;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+    }
+ 
+    .logo-wrap { display: flex; align-items: center; gap: 10px; }
+    .logo-icon { font-size: 1.6rem; }
+    .logo-text { font-size: 1.1rem; font-weight: 800; letter-spacing: -0.3px; }
+    .logo-sub  { font-size: 0.72rem; opacity: 0.75; margin-top: 1px; }
+ 
+    .lang-toggle {
+      display: flex;
+      background: rgba(255,255,255,0.18);
+      border-radius: 20px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .lang-btn {
+      padding: 5px 13px;
+      border: none;
+      border-radius: 16px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.8rem;
+      background: transparent;
+      color: rgba(255,255,255,0.8);
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+    .lang-btn.active {
+      background: white;
+      color: var(--blue);
+    }
+ 
+    /* ── Main ───────────────────────────────── */
+    main {
+      flex: 1;
+      padding: 20px 16px 32px;
+      max-width: 460px;
+      margin: 0 auto;
+      width: 100%;
+    }
+ 
+    /* ── Scanner UI ─────────────────────────── */
+    .scan-prompt {
+      text-align: center;
+      padding: 32px 16px 24px;
+    }
+ 
+    .scan-anim {
+      position: relative;
+      width: 100px;
+      height: 100px;
+      margin: 0 auto 20px;
+    }
+ 
+    .scan-anim .qr-icon {
+      font-size: 4rem;
+      line-height: 1;
+      position: relative;
+      z-index: 1;
+    }
+ 
+    .scan-ring {
+      position: absolute;
+      inset: -8px;
+      border-radius: 50%;
+      border: 3px solid rgba(59,130,246,0.4);
+      animation: ring-pulse 2s ease-out infinite;
+    }
+ 
+    @keyframes ring-pulse {
+      0%   { transform: scale(0.8); opacity: 1; }
+      100% { transform: scale(1.3); opacity: 0; }
+    }
+ 
+    .scan-prompt h2 { font-size: 1.25rem; font-weight: 800; color: #1e293b; margin-bottom: 8px; }
+    .scan-prompt p  { font-size: 0.88rem; color: #64748b; margin-bottom: 28px; line-height: 1.6; }
+ 
+    .btn-start-scan {
+      background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+      color: white;
+      border: none;
+      padding: 15px 36px;
+      border-radius: 50px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      box-shadow: 0 4px 16px rgba(59,130,246,0.4);
+      transition: all 0.2s;
+    }
+    .btn-start-scan:active { transform: scale(0.97); }
+ 
+    /* Camera view */
+    #qr-reader-wrap { display: none; }
+    #qr-reader { border-radius: 16px; overflow: hidden; margin-bottom: 12px; }
+ 
+    .btn-cancel-scan {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e2e8f0;
+      border-radius: 12px;
+      background: white;
+      color: #64748b;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+    .btn-cancel-scan:hover { border-color: #cbd5e1; background: #f8fafc; }
+ 
+    /* ── Result ─────────────────────────────── */
+    #result-section { display: none; }
+ 
+    .result-card {
+      background: white;
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+    }
+ 
+    /* Face */
+    .face-area {
+      padding: 28px 20px 16px;
+      text-align: center;
+    }
+ 
+    .face-wrap {
+      width: 110px;
+      height: 110px;
+      margin: 0 auto 16px;
+      filter: drop-shadow(0 4px 12px rgba(0,0,0,0.12));
+    }
+ 
+    .food-name    { font-size: 1.5rem; font-weight: 800; color: #0f172a; margin-bottom: 3px; }
+    .food-name-en { font-size: 0.85rem; color: #94a3b8; margin-bottom: 14px; }
+ 
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 22px;
+      border-radius: 100px;
+      font-size: 0.97rem;
+      font-weight: 700;
+    }
+    .chip-fresh   { background: var(--green-bg);  color: var(--green);  }
+    .chip-warning { background: var(--yellow-bg); color: var(--yellow); }
+    .chip-expired { background: var(--red-bg);    color: var(--red);    }
+ 
+    /* Freshness bar */
+    .fresh-section { padding: 4px 24px 20px; }
+    .fresh-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+    .fresh-label { font-size: 0.82rem; font-weight: 600; color: #475569; }
+    .fresh-pct   { font-size: 1.3rem; font-weight: 900; color: #0f172a; }
+ 
+    .bar-bg   { height: 13px; background: #f1f5f9; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 1.2s cubic-bezier(0.34,1.56,0.64,1); }
+    .bar-fresh   { background: linear-gradient(90deg, #4ade80, #16a34a); }
+    .bar-warning { background: linear-gradient(90deg, #fde047, #f59e0b); }
+    .bar-expired { background: linear-gradient(90deg, #f87171, #dc2626); }
+ 
+    /* Info rows */
+    .divider   { height: 1px; background: #f1f5f9; margin: 0 20px; }
+    .info-rows { padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 13px; }
+    .info-row  { display: flex; justify-content: space-between; align-items: center; }
+    .info-key  { font-size: 0.83rem; color: #94a3b8; }
+    .info-val  { font-size: 0.9rem; font-weight: 700; color: #1e293b; }
+ 
+    /* Scan Again */
+    .btn-again {
+      width: 100%;
+      margin-top: 16px;
+      padding: 14px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+      color: white;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.2s;
+      box-shadow: 0 4px 12px rgba(59,130,246,0.3);
+    }
+    .btn-again:active { transform: scale(0.98); }
+ 
+    /* Error */
+    .error-wrap {
+      text-align: center;
+      padding: 40px 20px;
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.07);
+    }
+    .error-icon { font-size: 3rem; margin-bottom: 12px; }
+    .error-msg  { color: #64748b; font-size: 0.9rem; }
+ 
+    /* Loading */
+    .loading-wrap {
+      text-align: center;
+      padding: 48px 20px;
+      background: white;
+      border-radius: 20px;
+    }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 4px solid #e2e8f0;
+      border-top-color: var(--blue-light);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+ 
+<header>
+  <div class="logo-wrap">
+    <div class="logo-icon">🏷️</div>
+    <div>
+      <div class="logo-text">FreshScan</div>
+      <div class="logo-sub" id="lbl-subtitle">ตรวจสอบความสดอาหาร</div>
+    </div>
+  </div>
+  <div class="lang-toggle">
+    <button class="lang-btn active" onclick="setLang('th')">ไทย</button>
+    <button class="lang-btn"        onclick="setLang('en')">EN</button>
+  </div>
+</header>
+ 
+<main>
+ 
+  <!-- ── SCANNER SECTION ── -->
+  <div id="scanner-section">
+ 
+    <div id="scan-prompt" class="scan-prompt">
+      <div class="scan-anim">
+        <div class="qr-icon">📷</div>
+        <div class="scan-ring"></div>
+      </div>
+      <h2 id="lbl-title">แสกน QR Code</h2>
+      <p  id="lbl-desc">นำกล้องไปจ่อที่ QR Code<br>บนบรรจุภัณฑ์อาหาร</p>
+      <button class="btn-start-scan" id="lbl-btn-scan" onclick="startScan()">📷 เริ่มแสกน</button>
+    </div>
+ 
+    <div id="qr-reader-wrap">
+      <div id="qr-reader"></div>
+      <button class="btn-cancel-scan" id="lbl-btn-cancel" onclick="stopScan()">✕ ยกเลิก</button>
+    </div>
+ 
+  </div>
+ 
+  <!-- ── RESULT SECTION ── -->
+  <div id="result-section">
+ 
+    <div id="result-inner">
+      <!-- filled by JS -->
+    </div>
+ 
+    <button class="btn-again" id="lbl-btn-again" onclick="scanAgain()">🔄 แสกนอีกครั้ง</button>
+ 
+  </div>
+ 
+</main>
+ 
+<script>
+// ════════════════════════════════════════════════
+//  LANGUAGE DATA
+// ════════════════════════════════════════════════
+const T = {
+  th: {
+    subtitle:  'ตรวจสอบความสดอาหาร',
+    title:     'แสกน QR Code',
+    desc:      'นำกล้องไปจ่อที่ QR Code\nบนบรรจุภัณฑ์อาหาร',
+    btnScan:   '📷 เริ่มแสกน',
+    btnCancel: '✕ ยกเลิก',
+    btnAgain:  '🔄 แสกนอีกครั้ง',
+    freshLbl:  'ความสด',
+    keyExp:    '📅 วันหมดอายุ',
+    keyDays:   '⏰ วันที่เหลือ',
+    keyMfg:    '🏭 วันที่ผลิต',
+    keyTemp:   '🌡️ อุณหภูมิเก็บ',
+    keyCategory:'🏷️ ประเภท',
+    statusFresh:'🟢 สด',
+    statusWarn: '🟡 ใกล้หมดอายุ',
+    statusExp:  '🔴 หมดอายุแล้ว',
+    daysLeft: n => n > 0 ? `เหลืออีก ${n} วัน` : n === 0 ? 'หมดอายุวันนี้' : `หมดแล้ว ${Math.abs(n)} วัน`,
+    notFound:  'ไม่พบข้อมูลอาหารนี้ในระบบ',
+    loading:   'กำลังโหลดข้อมูล...',
+  },
+  en: {
+    subtitle:  'Food Freshness Checker',
+    title:     'Scan QR Code',
+    desc:      'Point your camera at the QR code\non the food package',
+    btnScan:   '📷 Start Scanning',
+    btnCancel: '✕ Cancel',
+    btnAgain:  '🔄 Scan Again',
+    freshLbl:  'Freshness',
+    keyExp:    '📅 Expiry Date',
+    keyDays:   '⏰ Days Left',
+    keyMfg:    '🏭 Manufactured',
+    keyTemp:   '🌡️ Storage Temp',
+    keyCategory:'🏷️ Category',
+    statusFresh:'🟢 Fresh',
+    statusWarn: '🟡 Near Expiry',
+    statusExp:  '🔴 Expired',
+    daysLeft: n => n > 0 ? `${n} days left` : n === 0 ? 'Expires today' : `Expired ${Math.abs(n)} days ago`,
+    notFound:  'Food data not found in system.',
+    loading:   'Loading...',
+  }
+};
+ 
+let lang = 'th';
+ 
+// ════════════════════════════════════════════════
+//  DETECT: เปิดจาก QR → แสดงผลทันที
+// ════════════════════════════════════════════════
+const urlParams = new URLSearchParams(window.location.search);
+if (urlParams.has('id')) {
+  document.getElementById('scanner-section').style.display = 'none';
+  document.getElementById('result-section').style.display  = 'block';
+  fetchAndShow(urlParams.get('id'));
+}
+ 
+// ════════════════════════════════════════════════
+//  LANGUAGE
+// ════════════════════════════════════════════════
+function setLang(l) {
+  lang = l;
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    b.classList.toggle('active', (l === 'th' && b.textContent === 'ไทย') || (l === 'en' && b.textContent === 'EN'));
+  });
+  const t = T[l];
+  document.getElementById('lbl-subtitle').textContent  = t.subtitle;
+  document.getElementById('lbl-title').textContent     = t.title;
+  document.getElementById('lbl-desc').innerHTML        = t.desc.replace('\n','<br>');
+  document.getElementById('lbl-btn-scan').textContent  = t.btnScan;
+  document.getElementById('lbl-btn-cancel').textContent = t.btnCancel;
+  document.getElementById('lbl-btn-again').textContent  = t.btnAgain;
+}
+ 
+// ════════════════════════════════════════════════
+//  SCANNER
+// ════════════════════════════════════════════════
+let qrScanner = null;
+ 
+function startScan() {
+  document.getElementById('scan-prompt').style.display     = 'none';
+  document.getElementById('qr-reader-wrap').style.display  = 'block';
+ 
+  qrScanner = new Html5Qrcode('qr-reader');
+  qrScanner.start(
+    { facingMode: 'environment' },
+    { fps: 10, qrbox: { width: 240, height: 240 } },
+    onQRSuccess,
+    () => {}
+  ).catch(err => {
+    alert('ไม่สามารถเปิดกล้องได้\n\nลองตรวจสอบว่าอนุญาตให้เว็บไซต์เข้าถึงกล้องแล้ว');
+    stopScan();
+  });
+}
+ 
+function stopScan() {
+  if (qrScanner) {
+    qrScanner.stop().catch(() => {}).finally(() => { qrScanner = null; });
+  }
+  document.getElementById('scan-prompt').style.display    = 'block';
+  document.getElementById('qr-reader-wrap').style.display = 'none';
+}
+ 
+async function onQRSuccess(text) {
+  await qrScanner.stop().catch(() => {});
+  qrScanner = null;
+ 
+  // แยก food ID จาก URL หรือใช้ text ตรงๆ
+  let foodId = text.trim();
+  try {
+    const u = new URL(text);
+    const fromUrl = u.searchParams.get('id');
+    if (fromUrl) foodId = fromUrl;
+  } catch(e) {}
+ 
+  document.getElementById('scanner-section').style.display = 'none';
+  document.getElementById('result-section').style.display  = 'block';
+  fetchAndShow(foodId);
+}
+ 
+// ════════════════════════════════════════════════
+//  FETCH + RENDER
+// ════════════════════════════════════════════════
+async function fetchAndShow(id) {
+  const el = document.getElementById('result-inner');
+  el.innerHTML = `<div class="loading-wrap"><div class="spinner"></div><div style="color:#64748b;font-size:.9rem">${T[lang].loading}</div></div>`;
+ 
+  try {
+    const r = await fetch(`/api/foods/${encodeURIComponent(id)}`);
+    if (!r.ok) throw new Error('not found');
+    const food = await r.json();
+    renderResult(food);
+  } catch(e) {
+    el.innerHTML = `
+      <div class="error-wrap">
+        <div class="error-icon">😕</div>
+        <div class="error-msg">${T[lang].notFound}</div>
+      </div>`;
+  }
+}
+ 
+function renderResult(food) {
+  const { pct, status, daysLeft } = calcFreshness(food.mfgDate, food.expDate);
+  const t = T[lang];
+ 
+  const statusLabel = status === 'fresh' ? t.statusFresh : status === 'warning' ? t.statusWarn : t.statusExp;
+  const chipClass   = `status-chip chip-${status}`;
+  const barClass    = `bar-fill bar-${status}`;
+ 
+  const nameEn   = food.nameEn   ? `<div class="food-name-en">${esc(food.nameEn)}</div>` : '';
+  const tempRow  = food.storageTemp ? `<div class="info-row"><span class="info-key">${t.keyTemp}</span><span class="info-val">${esc(food.storageTemp)}</span></div>` : '';
+  const catRow   = food.category    ? `<div class="info-row"><span class="info-key">${t.keyCategory}</span><span class="info-val">${esc(food.category)}</span></div>` : '';
+ 
+  document.getElementById('result-inner').innerHTML = `
+    <div class="result-card">
+      <div class="face-area">
+        <div class="face-wrap">${getFaceSVG(pct, status === 'expired')}</div>
+        <div class="food-name">${esc(food.name)}</div>
+        ${nameEn}
+        <span class="${chipClass}">${statusLabel}</span>
+      </div>
+ 
+      <div class="fresh-section">
+        <div class="fresh-row">
+          <span class="fresh-label">${t.freshLbl}</span>
+          <span class="fresh-pct" id="pct-num">0%</span>
+        </div>
+        <div class="bar-bg">
+          <div class="${barClass}" id="fresh-bar" style="width:0%"></div>
+        </div>
+      </div>
+ 
+      <div class="divider"></div>
+ 
+      <div class="info-rows">
+        <div class="info-row"><span class="info-key">${t.keyExp}</span>  <span class="info-val">${fmtDate(food.expDate)}</span></div>
+        <div class="info-row"><span class="info-key">${t.keyDays}</span> <span class="info-val">${t.daysLeft(daysLeft)}</span></div>
+        <div class="info-row"><span class="info-key">${t.keyMfg}</span>  <span class="info-val">${fmtDate(food.mfgDate)}</span></div>
+        ${tempRow}
+        ${catRow}
+      </div>
+    </div>`;
+ 
+  // Animate bar
+  setTimeout(() => {
+    const bar = document.getElementById('fresh-bar');
+    const num = document.getElementById('pct-num');
+    if (bar) bar.style.width = pct + '%';
+    if (num) {
+      let cur = 0;
+      const step = () => {
+        cur = Math.min(cur + 2, pct);
+        num.textContent = cur + '%';
+        if (cur < pct) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+  }, 80);
+}
+ 
+function scanAgain() {
+  document.getElementById('result-section').style.display  = 'none';
+  document.getElementById('scanner-section').style.display = 'block';
+  document.getElementById('scan-prompt').style.display     = 'block';
+  document.getElementById('qr-reader-wrap').style.display  = 'none';
+  // ลบ ?id จาก URL โดยไม่ reload
+  if (window.history.replaceState) {
+    window.history.replaceState({}, '', window.location.pathname);
+  }
+}
+ 
+// ════════════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════════════
+function calcFreshness(mfgDate, expDate) {
+  const today   = new Date(); today.setHours(0,0,0,0);
+  const exp     = new Date(expDate); exp.setHours(0,0,0,0);
+  const mfg     = new Date(mfgDate); mfg.setHours(0,0,0,0);
+  const daysLeft  = Math.round((exp - today) / 86400000);
+  const totalDays = Math.max(1, Math.round((exp - mfg) / 86400000));
+  const pct = Math.max(0, Math.min(100, Math.round((daysLeft / totalDays) * 100)));
+  const status = daysLeft < 0 ? 'expired' : daysLeft <= 2 ? 'warning' : 'fresh';
+  return { pct, status, daysLeft };
+}
+ 
+function fmtDate(d) {
+  if (!d) return '—';
+  const date = new Date(d);
+  if (lang === 'th') return date.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+  return date.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+ 
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+ 
+// ════════════════════════════════════════════════
+//  SVG EMOJI FACES
+// ════════════════════════════════════════════════
+function getFaceSVG(pct, expired) {
+  // สีพื้น
+  const faceColor = (expired || pct <= 20) ? '#fca5a5' : '#fde68a';
+  const cheek     = (pct > 50) ? '#f9a8d4' : 'transparent';
+ 
+  let eyes = '', mouth = '', extras = '';
+ 
+  if (expired || pct <= 0) {
+    // หน้าเสีย X ตา
+    eyes = `
+      <line x1="30" y1="32" x2="42" y2="44" stroke="#374151" stroke-width="3.5" stroke-linecap="round"/>
+      <line x1="42" y1="32" x2="30" y2="44" stroke="#374151" stroke-width="3.5" stroke-linecap="round"/>
+      <line x1="58" y1="32" x2="70" y2="44" stroke="#374151" stroke-width="3.5" stroke-linecap="round"/>
+      <line x1="70" y1="32" x2="58" y2="44" stroke="#374151" stroke-width="3.5" stroke-linecap="round"/>`;
+    mouth = `<path d="M 33 67 Q 50 58 67 67" stroke="#374151" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+    extras = `
+      <ellipse cx="36" cy="50" rx="3" ry="6" fill="#93c5fd" opacity="0.85"/>
+      <ellipse cx="64" cy="50" rx="3" ry="6" fill="#93c5fd" opacity="0.85"/>`;
+ 
+  } else if (pct <= 20) {
+    // หน้าเศร้า
+    eyes = `
+      <circle cx="36" cy="38" r="5" fill="#374151"/>
+      <circle cx="64" cy="38" r="5" fill="#374151"/>`;
+    mouth = `<path d="M 33 67 Q 50 58 67 67" stroke="#374151" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+    extras = `
+      <ellipse cx="36" cy="50" rx="2.5" ry="5" fill="#93c5fd" opacity="0.7"/>
+      <ellipse cx="64" cy="50" rx="2.5" ry="5" fill="#93c5fd" opacity="0.7"/>`;
+ 
+  } else if (pct <= 40) {
+    // หน้าเฉย ปากตรง
+    eyes = `
+      <circle cx="36" cy="38" r="5" fill="#374151"/>
+      <circle cx="64" cy="38" r="5" fill="#374151"/>`;
+    mouth = `<line x1="34" y1="64" x2="66" y2="64" stroke="#374151" stroke-width="3.5" stroke-linecap="round"/>`;
+ 
+  } else if (pct <= 65) {
+    // ยิ้มเล็กน้อย
+    eyes = `
+      <circle cx="36" cy="38" r="5" fill="#374151"/>
+      <circle cx="64" cy="38" r="5" fill="#374151"/>`;
+    mouth = `<path d="M 34 60 Q 50 70 66 60" stroke="#374151" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+    extras = `
+      <ellipse cx="28" cy="52" rx="7" ry="5" fill="${cheek}" opacity="0.55"/>
+      <ellipse cx="72" cy="52" rx="7" ry="5" fill="${cheek}" opacity="0.55"/>`;
+ 
+  } else {
+    // ยิ้มกว้างมาก ตาโค้ง ดีใจ
+    eyes = `
+      <path d="M 30 37 Q 36 29 42 37" stroke="#374151" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <path d="M 58 37 Q 64 29 70 37" stroke="#374151" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+    mouth = `
+      <path d="M 28 57 Q 50 78 72 57" stroke="#374151" stroke-width="3.5" fill="white" stroke-linecap="round"/>`;
+    extras = `
+      <ellipse cx="26" cy="54" rx="8" ry="6" fill="${cheek}" opacity="0.65"/>
+      <ellipse cx="74" cy="54" rx="8" ry="6" fill="${cheek}" opacity="0.65"/>
+      <text x="76" y="24" font-size="16">✨</text>
+      <text x="4"  y="24" font-size="16">✨</text>`;
+  }
+ 
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="50" cy="50" r="46" fill="${faceColor}" stroke="#fbbf24" stroke-width="2.5"/>
+    ${extras}
+    ${eyes}
+    ${mouth}
+  </svg>`;
+}
+ 
+// ── Init ──────────────────────────────────────────────────
+setLang('th');
+</script>
+</body>
+</html>
+ 
